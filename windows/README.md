@@ -24,13 +24,27 @@ The AI is still **free and 100% local** (Ollama).
 | Quick actions | Right-click Spider-Man |
 | Pet / Poke / Shake | Rub the cursor over it · click its face in the chat · shake the mouse |
 | Scroll down on him | Opens chat; sideways scroll on a touchpad = next/previous track |
+| Hand gestures | ✋ in the chat, tray → *Hand Gestures (Camera)*, or right-click Spider-Man |
 
 If Alt+Space is already taken (for example by PowerToys Run), Buddy uses **Ctrl+Alt+Space**. The tray menu shows the key it got.
+
+## Hand gestures (camera)
+Turn them on and hold a pose up to your webcam for about a second:
+
+| Gesture | Does |
+|---|---|
+| 👋 Wave (open palm, side to side) | Buddy says hi |
+| ✋ Open palm, held still | Play / pause |
+| ✌️ Peace sign | Next track |
+| ☝️ Point up | Opens the chat |
+| ✊ Fist | Closes the chat |
+| 👍 Thumbs up | Buddy cheers |
+
+Recognition runs entirely on your PC (MediaPipe, about 9 frames a second), and nothing is recorded or sent anywhere. The camera is only on while gestures are turned on.
+If Buddy says the camera is blocked, turn on **Settings → Privacy & security → Camera → Let desktop apps access your camera**.
 
 ## Hindi voice
 Buddy uses the voices installed in Windows. To hear Hindi, add one: **Settings → Time & language → Speech → Add voices → Hindi** (Kalpana / Hemant). Then pick it under tray → **Voice**.
 
 ## Differences from the Mac version
-- Hand gestures (camera) aren't available on Windows yet.
 - Shell commands run in **PowerShell**, and only after you click **Allow**.
-- Volume is set with the volume keys, so it lands within about 2% of the level you asked for.

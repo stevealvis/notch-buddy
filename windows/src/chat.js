@@ -14,6 +14,7 @@ function render(s) {
   $('speak').classList.toggle('on', s.settings.speak);
   $('speak').textContent = s.settings.speak ? '🔊' : '🔈';
   $('pin').classList.toggle('on', s.settings.pinned);
+  $('hands').classList.toggle('on', s.settings.hands);
   $('power').classList.toggle('on', s.settings.enabled);
   $('send').classList.toggle('stop', s.busy);
   $('send').textContent = s.busy ? '■' : '➤';
@@ -69,6 +70,7 @@ $('form').addEventListener('submit', (e) => {
 });
 $('avatar').onclick = () => buddy.send('poke');
 $('speak').onclick = () => buddy.send('set-setting', 'speak', !state.settings.speak);
+$('hands').onclick = () => buddy.send('set-setting', 'hands', !state.settings.hands);
 $('pin').onclick = () => buddy.send('set-setting', 'pinned', !state.settings.pinned);
 $('clear').onclick = () => buddy.send('clear');
 $('power').onclick = () => buddy.send('set-enabled', !state.settings.enabled);

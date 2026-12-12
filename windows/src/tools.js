@@ -28,6 +28,43 @@ const q = (s) => `'${String(s ?? '').replace(/'/g, "''")}'`;
 const KEYS = `Add-Type -Namespace W -Name K -MemberDefinition '[DllImport("user32.dll")] public static extern void keybd_event(byte vk, byte scan, uint flags, UIntPtr extra);'
 function Press([byte]$vk) { [W.K]::keybd_event($vk,0,0,[UIntPtr]::Zero); [W.K]::keybd_event($vk,0,2,[UIntPtr]::Zero) }`;
 
+// Exact volume through the Windows Core Audio API (IAudioEndpointVolume on the default speakers).
+const AUDIO = `Add-Type -TypeDefinition @'
+using System;
+using System.Runtime.InteropServices;
+[ComImport, Guid("5CDF2C82-841E-4546-9722-0CF74078229A"), InterfaceType(ComInterfaceType.InterfaceIsIUnknown)]
+interface IAudioEndpointVolume {
+  int f(); int g(); int h(); int i();
+  int SetMasterVolumeLevelScalar(float level, ref Guid ctx);
+  int j();
+  int GetMasterVolumeLevelScalar(out float level);
+  int k(); int l(); int m(); int n();
+  int SetMute([MarshalAs(UnmanagedType.Bool)] bool mute, ref Guid ctx);
+  int GetMute([MarshalAs(UnmanagedType.Bool)] out bool mute);
+}
+[ComImport, Guid("D666063F-1587-4E43-81F1-B948E807363F"), InterfaceType(ComInterfaceType.InterfaceIsIUnknown)]
+interface IMMDevice { int Activate(ref Guid id, int clsCtx, IntPtr p, [MarshalAs(UnmanagedType.IUnknown)] out object v); }
+[ComImport, Guid("A95664D2-9614-4F35-A746-DE8DB63617E6"), InterfaceType(ComInterfaceType.InterfaceIsIUnknown)]
+interface IMMDeviceEnumerator { int f(); int GetDefaultAudioEndpoint(int flow, int role, out IMMDevice d); }
+[ComImport, Guid("BCDE0395-E52F-467C-8E3D-C4579291692E")] class MMDeviceEnumerator { }
+public static class BuddyAudio {
+  static IAudioEndpointVolume Vol() {
+    var e = (IMMDeviceEnumerator)new MMDeviceEnumerator();
+    IMMDevice d; Marshal.ThrowExceptionForHR(e.GetDefaultAudioEndpoint(0, 1, out d));
+    Guid id = typeof(IAudioEndpointVolume).GUID; object o;
+    Marshal.ThrowExceptionForHR(d.Activate(ref id, 23, IntPtr.Zero, out o));
+    return (IAudioEndpointVolume)o;
+  }
+  public static void Set(float level, bool mute) {
+    var v = Vol(); Guid g = Guid.Empty;
+    if (!mute) Marshal.ThrowExceptionForHR(v.SetMasterVolumeLevelScalar(level, ref g));
+    Marshal.ThrowExceptionForHR(v.SetMute(mute, ref g));
+  }
+  public static int Level() { float l; Marshal.ThrowExceptionForHR(Vol().GetMasterVolumeLevelScalar(out l)); return (int)Math.Round(l * 100); }
+  public static bool Muted() { bool m; Marshal.ThrowExceptionForHR(Vol().GetMute(out m)); return m; }
+}
+'@`;
+
 const fn = (name, description, params = {}, required = [], enums = {}) => ({
   type: 'function',
   function: {
@@ -56,7 +93,7 @@ class Tools {
     fn('web_search', 'Search the web (or YouTube) in the browser.', { query: ['string', 'What to search for'], site: ['string', 'google or youtube'] }, ['query'], { site: ['google', 'youtube'] }),
     fn('find_files', "Find files in the user's home folder by name.", { query: ['string', 'Part of the file name, e.g. resume or .pdf'] }, ['query']),
     fn('open_path', 'Open a file or folder (e.g. Downloads, Desktop or a full path) in File Explorer or its default app.', { path: ['string', 'Folder name like Downloads, or a full path'] }, ['path']),
-    fn('set_volume', 'Set the output volume (0-100), or mute.', { level: ['integer', '0 to 100'] }, ['level']),
+    fn('set_volume', 'Set the output volume (0-100). 0 mutes.', { level: ['integer', '0 to 100 (0 = mute)'] }, ['level']),
     fn('set_brightness_mode', 'Switch Windows between dark mode and light mode.', { mode: ['string', 'dark, light or toggle'] }, ['mode'], { mode: ['dark', 'light', 'toggle'] }),
     fn('system_info', 'Get battery level, charging state, disk space, memory, uptime and current time.'),
     fn('media_control', 'Control music playback (Spotify, YouTube in the browser, Media Player…).', { action: ['string', 'play, pause, next, previous'] }, ['action'], { action: ['play', 'pause', 'next', 'previous'] }),
@@ -147,7 +184,10 @@ if (-not $p) { "No open app matches $n." } else { $p | ForEach-Object { [void]$_
         }
         case 'set_volume': {
           const v = Math.round(Math.max(0, Math.min(100, num('level') ?? 50)));
-          // Each volume key press is 2%: go to zero, then step up.
+          const r = await ps(`${AUDIO}\n[BuddyAudio]::Set(${(v / 100).toFixed(2)}, $${v === 0})\n"{0}|{1}" -f [BuddyAudio]::Level(), [BuddyAudio]::Muted()`);
+          const m = r.out.match(/(\d+)\|(True|False)/);
+          if (m) return m[2] === 'True' ? 'Muted.' : `Volume set to ${m[1]}%.`;
+          // Fallback when Core Audio isn't available: volume keys move 2% per press, so go to zero, then step up.
           await ps(`${KEYS}\n1..50 | ForEach-Object { Press 0xAE }\n1..${Math.round(v / 2)} | ForEach-Object { Press 0xAF }`);
           return `Volume set to about ${v}%.`;
         }

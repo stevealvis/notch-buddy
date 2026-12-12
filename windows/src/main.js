@@ -1,5 +1,5 @@
 // Notch Buddy for Windows: a small Spider-style companion hanging from the top-centre of the screen.
-const { app, BrowserWindow, screen, ipcMain, Tray, Menu, globalShortcut, shell } = require('electron');
+const { app, BrowserWindow, screen, ipcMain, Tray, Menu, globalShortcut, shell, protocol } = require('electron');
 const path = require('path');
 const fs = require('fs');
 const { Agent } = require('./agent');
@@ -9,8 +9,12 @@ const { makeIcon } = require('./icon');
 if (!app.requestSingleInstanceLock()) { app.quit(); process.exit(0); }
 app.setAppUserModelId('local.notchbuddy.app');
 
+// buddy://app/… serves the hand-gesture page, MediaPipe's WebAssembly and the model from inside the app.
+// It counts as a secure origin, which the camera needs.
+protocol.registerSchemesAsPrivileged([{ scheme: 'buddy', privileges: { standard: true, secure: true, supportFetchAPI: true } }]);
+
 // ---------- settings ----------
-const DEFAULTS = { enabled: true, speak: false, model: 'qwen2.5:3b', chatModel: 'llama3.2:3b', voice: '', pinned: false };
+const DEFAULTS = { enabled: true, speak: false, model: 'qwen2.5:3b', chatModel: 'llama3.2:3b', voice: '', pinned: false, hands: false };
 const settingsPath = () => path.join(app.getPath('userData'), 'settings.json');
 let settings = { ...DEFAULTS };
 function loadSettings() {
@@ -226,6 +230,60 @@ function poke() {
   else react("Fine. I'm ignoring you now. 😑", 'sleepy', 3);
 }
 
+// ---------- hand gestures (webcam, on-device) ----------
+const VISION = path.join(__dirname, '..', 'node_modules', '@mediapipe', 'tasks-vision');
+const BUDDY_FILES = {
+  '/gestures.html': path.join(__dirname, 'gestures.html'),
+  '/gestures.js': path.join(__dirname, 'gestures.js'),
+  '/vision.mjs': path.join(VISION, 'vision_bundle.mjs'),
+  '/gesture_recognizer.task': path.join(__dirname, '..', 'models', 'gesture_recognizer.task'),
+};
+const MIME = { '.html': 'text/html', '.js': 'text/javascript', '.mjs': 'text/javascript', '.wasm': 'application/wasm' };
+
+function registerBuddyProtocol() {
+  protocol.handle('buddy', async (req) => {
+    const p = decodeURIComponent(new URL(req.url).pathname);
+    const file = BUDDY_FILES[p] || (/^\/wasm\/[\w.-]+$/.test(p) ? path.join(VISION, p) : null);
+    if (!file) return new Response('Not found', { status: 404 });
+    try {
+      const data = await fs.promises.readFile(file);
+      return new Response(data, { headers: { 'content-type': MIME[path.extname(file)] || 'application/octet-stream' } });
+    } catch {
+      return new Response('Not found', { status: 404 });
+    }
+  });
+}
+
+let handsWin = null, handsAnnounce = false;
+function updateHands(announce = false) {
+  if (!(settings.enabled && settings.hands)) {
+    if (handsWin) { handsWin.destroy(); handsWin = null; }       // closing the window turns the camera off
+    return;
+  }
+  if (handsWin) return;
+  handsAnnounce = announce;
+  handsWin = new BrowserWindow({
+    show: false, width: 320, height: 240, skipTaskbar: true, focusable: false,
+    webPreferences: { preload: path.join(__dirname, 'preload.js'), contextIsolation: true, nodeIntegration: false, backgroundThrottling: false },
+  });
+  handsWin.on('closed', () => { handsWin = null; });
+  handsWin.loadURL('buddy://app/gestures.html');
+}
+
+const fromHands = (e) => handsWin && !handsWin.isDestroyed() && e.sender === handsWin.webContents;
+
+function handleHand(g) {
+  if (!settings.enabled || !settings.hands || S.pending) return;
+  switch (g) {
+    case 'wave': react(pick(['👋 Hi there!', '👋 Hello, friend!', '👋 Hey hey!']), 'happy'); break;
+    case 'openPalm': tools.media('playpause'); react('✋ Play / Pause', 'listening', 1.5); break;
+    case 'pointUp': expand(); react("☝️ Yes? I'm listening", 'listening'); break;
+    case 'peace': tools.media('next'); react('✌️ Next track', 'happy', 1.5); break;
+    case 'thumbsUp': react(pick(['👍 Yay!', '👍 You got it!', '👍 Thanks!']), 'love'); break;
+    case 'fist': if (S.mode === 'expanded') collapse(); react('✊ Got it', 'idle', 1.5); break;
+  }
+}
+
 // ---------- hotkey ----------
 function registerHotkey() {
   globalShortcut.unregisterAll();
@@ -265,6 +323,7 @@ function applyEnabled(on) {
     agent.ensureReady().then((ok) => { if (!ok) peek(`⚠️ ${S.status}`, 8); });
     clearInterval(batteryTimer);
     batteryTimer = setInterval(checkBattery, 90_000);
+    updateHands(false);
   } else {
     globalShortcut.unregisterAll();
     if (S._resolve) S._resolve(false);
@@ -275,6 +334,7 @@ function applyEnabled(on) {
     tools.cancelAll();
     stopEyes();
     clearInterval(batteryTimer); batteryTimer = null;
+    updateHands();
     setTimeout(() => { if (!settings.enabled) notchWin.hide(); }, 350);
   }
   push();
@@ -293,6 +353,7 @@ function setSetting(key, value) {
     agent.shutdown(false);
     if (settings.enabled) agent.modelChanged();
   }
+  if (key === 'hands' && before !== value) updateHands(true);
   push();
 }
 
@@ -313,6 +374,7 @@ function rebuildTray() {
     { type: 'separator' },
     { label: `Open Chat${S.hotkey ? '   ' + S.hotkey : ''}`, enabled: settings.enabled, click: expand },
     { label: 'Speak Replies Out Loud', type: 'checkbox', checked: settings.speak, click: (i) => setSetting('speak', i.checked) },
+    { label: 'Hand Gestures (Camera)', type: 'checkbox', checked: settings.hands, enabled: settings.enabled, click: (i) => setSetting('hands', i.checked) },
     {
       label: 'Voice', submenu: [
         ...(voices.length ? voices : [{ label: 'No voices found', enabled: false }]),
@@ -383,6 +445,19 @@ ipcMain.on('quick', async (_e, action) => {
     case 'off': setEnabled(false); break;
   }
 });
+ipcMain.on('hand', (e, g) => { if (fromHands(e)) handleHand(g); });
+ipcMain.on('hands-ready', (e) => {
+  if (!fromHands(e)) return;
+  if (handsAnnounce) react('✋ Hand gestures on — wave at me!', 'happy', 3);
+  handsAnnounce = false;
+});
+ipcMain.on('hands-error', (e, msg) => {
+  if (!fromHands(e)) return;
+  settings.hands = false; saveSettings();
+  updateHands();
+  peek(`📷 ${msg || 'Camera unavailable'}`, 8);
+  push();
+});
 ipcMain.on('quick-menu', () => {
   Menu.buildFromTemplate([
     { label: '💬  Open Chat', click: expand },
@@ -396,6 +471,7 @@ ipcMain.on('quick-menu', () => {
     { label: '📸  Screenshot', click: () => ipcMain.emit('quick', null, 'screenshot') },
     { type: 'separator' },
     { label: '🔈  Speak Replies', type: 'checkbox', checked: settings.speak, click: (i) => setSetting('speak', i.checked) },
+    { label: '✋  Hand Gestures (Camera)', type: 'checkbox', checked: settings.hands, click: (i) => setSetting('hands', i.checked) },
     { type: 'separator' },
     { label: '⏻  Turn Off Buddy', click: () => setEnabled(false) },
   ]).popup();
@@ -404,6 +480,7 @@ ipcMain.on('quick-menu', () => {
 // ---------- lifecycle ----------
 app.whenReady().then(() => {
   loadSettings();
+  registerBuddyProtocol();
   tools = new Tools(ctx);
   agent = new Agent(ctx, tools);
   createWindows();

@@ -6,7 +6,7 @@ contextBridge.exposeInMainWorld('buddy', {
   },
   send: (channel, ...args) => {
     const ok = ['ignore-mouse', 'toggle-chat', 'expand', 'collapse', 'pet', 'poke', 'send', 'stop', 'clear', 'confirm',
-      'set-enabled', 'set-setting', 'voices', 'wheel', 'quick', 'quick-menu'];
+      'set-enabled', 'set-setting', 'voices', 'wheel', 'quick', 'quick-menu', 'hand', 'hands-ready', 'hands-error'];
     if (ok.includes(channel)) ipcRenderer.send(channel, ...args);
   },
 });

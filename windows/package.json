@@ -15,8 +15,23 @@
   "build": {
     "appId": "local.notchbuddy.app",
     "productName": "Notch Buddy",
-    "files": ["src/**/*", "package.json"],
-    "win": { "target": ["nsis", "portable"] },
-    "nsis": { "oneClick": true, "perMachine": false }
+    "files": [
+      "src/**/*",
+      "models/**/*",
+      "package.json"
+    ],
+    "win": {
+      "target": [
+        "nsis",
+        "portable"
+      ]
+    },
+    "nsis": {
+      "oneClick": true,
+      "perMachine": false
+    }
+  },
+  "dependencies": {
+    "@mediapipe/tasks-vision": "^1.4.0"
   }
 }
