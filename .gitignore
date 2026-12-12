@@ -1,0 +1,6 @@
+# build output
+build/
+.buildfix/
+windows/node_modules/
+windows/dist/
+.DS_Store

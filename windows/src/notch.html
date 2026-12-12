@@ -1,0 +1,56 @@
+<!DOCTYPE html>
+<html>
+<head>
+<meta charset="utf-8">
+<meta http-equiv="Content-Security-Policy" content="default-src 'self'; style-src 'self' 'unsafe-inline'; script-src 'self'">
+<style>
+  html, body { margin: 0; height: 100%; background: transparent; overflow: hidden; user-select: none; font-family: "Segoe UI Variable", "Segoe UI", sans-serif; }
+  /* rig = swing pivot at the top of the web thread */
+  #rig { position: absolute; top: 0; left: 50%; width: 46px; margin-left: -23px; transform-origin: 50% 0; }
+  #sway { transform-origin: 50% 0; animation: sway 4.6s ease-in-out infinite; }
+  @keyframes sway { 0%,100% { rotate: -3.5deg; } 50% { rotate: 3.5deg; } }
+  #thread { width: 1.4px; height: 20px; margin: 0 auto; background: linear-gradient(rgba(255,255,255,.5), rgba(255,255,255,.95)); box-shadow: 0 0 1px #000; }
+  #fig { position: relative; width: 46px; height: 68px; cursor: pointer; transition: scale .25s; transform-origin: 50% 50%; translate: -18px 0; } /* hand, not middle, under the web */
+  #grip { position: absolute; inset: 0; overflow: visible; pointer-events: none; }
+  #fig.hover { scale: 1.12; }
+  #body { position: absolute; inset: 0; overflow: visible; }
+  #head { position: absolute; left: 6px; top: 1px; width: 34px; height: 34px; border-radius: 50%; overflow: hidden;
+    background: linear-gradient(#dc121a, #8c050d); box-shadow: 0 0 0 1.4px #000; }
+  #head .web { position: absolute; inset: 0; }
+  #face { position: absolute; left: 1px; top: 9px; width: 32px; height: 16px; }
+  #chest { position: absolute; left: 19.5px; top: 36px; width: 7px; height: 7px; }
+  .blob { position: absolute; left: 0; top: 40px; color: #fff; font-weight: 900; text-shadow: 0 0 1px #000, 0 0 1px #000; pointer-events: none; }
+  #bubble {
+    position: absolute; top: 26px; left: calc(50% + 33px); max-width: 250px; padding: 7px 11px; border-radius: 12px;
+    background: #fff; color: #000; border: 1.6px solid #000; font-size: 12.5px; font-weight: 600; line-height: 1.3;
+    box-shadow: 0 2px 8px rgba(0,0,0,.35); cursor: pointer;
+    display: -webkit-box; -webkit-line-clamp: 3; -webkit-box-orient: vertical; overflow: hidden;
+    opacity: 0; transform: scale(.3); transform-origin: left center; transition: opacity .2s, transform .35s cubic-bezier(.3,1.5,.5,1); pointer-events: none;
+  }
+  #bubble.show { opacity: 1; transform: scale(1); pointer-events: auto; }
+  #tail { position: absolute; top: 40px; left: calc(50% + 29px); width: 10px; height: 10px; background: #fff;
+    border-left: 1.6px solid #000; border-bottom: 1.6px solid #000; transform: rotate(45deg); opacity: 0; transition: opacity .2s; }
+  #bubble { z-index: 2; }
+  #tail.show { opacity: 1; }
+  .spin { animation: spin 1.2s linear infinite; }
+  .wander { animation: wander 1.4s ease-in-out infinite; }
+  @keyframes spin { to { transform: rotate(360deg); } }
+  @keyframes wander { 0%,100% { transform: translate(-2.5px,-1.5px); } 50% { transform: translate(2.5px,-1.5px); } }
+</style>
+</head>
+<body>
+  <div id="rig"><div id="sway">
+    <div id="thread"></div>
+    <div id="fig" title="Click: chat & actions · Right-click: quick actions">
+      <svg id="body" viewBox="0 0 46 68" width="46" height="68"></svg>
+      <div id="chest"></div>
+      <div id="head"><div class="web" id="hweb"></div><div id="face"></div></div>
+      <svg id="grip" viewBox="0 0 46 68" width="46" height="68"></svg>
+    </div>
+  </div></div>
+  <div id="tail"></div>
+  <div id="bubble"></div>
+<script src="face.js"></script>
+<script src="notch.js"></script>
+</body>
+</html>
