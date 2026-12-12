@@ -6,7 +6,9 @@
   "main": "src/main.js",
   "scripts": {
     "start": "electron .",
-    "dist": "electron-builder --win nsis portable"
+    "dist": "electron-builder --win nsis portable",
+    "prestart": "node scripts/ensure-electron.js",
+    "predist": "node scripts/ensure-electron.js"
   },
   "devDependencies": {
     "electron": "^33.2.0",

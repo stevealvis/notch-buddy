@@ -10,7 +10,9 @@
   #card {
     position: absolute; inset: 6px; border-radius: 18px; overflow: hidden; display: flex; flex-direction: column;
     background: var(--bg); border: 1px solid rgba(220,18,26,.55); box-shadow: 0 10px 30px rgba(0,0,0,.5);
+    opacity: .4; transition: opacity .25s ease;   /* see-through until the mouse is over it */
   }
+  #card:hover, #card.solid { opacity: 1; }
   header { display: flex; align-items: center; gap: 10px; padding: 10px 12px; position: relative; overflow: hidden;
     background: linear-gradient(#dc121a, #8c050d); border-bottom: 2px solid #000; }
   header .web { position: absolute; inset: 0; pointer-events: none; opacity: .9; }

@@ -20,6 +20,7 @@ function render(s) {
   $('send').textContent = s.busy ? '■' : '➤';
 
   $('confirm').style.display = s.pending ? 'block' : 'none';
+  $('card').classList.toggle('solid', !!s.pending);   // stay solid while asking Allow / Deny
   if (s.pending) { $('ctitle').textContent = s.pending.title; $('cdetail').textContent = s.pending.detail; }
 
   const key = s.messages.map((m) => m.id).join(',') + '|' + s.busy;
