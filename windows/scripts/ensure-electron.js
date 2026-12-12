@@ -17,6 +17,12 @@ async function main() {
   if (installed()) return;
   if (!exe) { execFileSync(process.execPath, [path.join(dir, 'install.js')], { stdio: 'inherit' }); return; }
 
+  const dist = path.join(dir, 'dist');
+  if (fs.existsSync(path.join(dist, exe))) {               // already unpacked, only the marker file is missing
+    fs.writeFileSync(pathTxt, exe);
+    return;
+  }
+
   const { version } = require(path.join(dir, 'package.json'));
   const arch = process.arch === 'arm64' ? 'arm64' : process.arch === 'ia32' ? 'ia32' : 'x64';
   const url = `https://github.com/electron/electron/releases/download/v${version}/electron-v${version}-win32-${arch}.zip`;
@@ -25,8 +31,8 @@ async function main() {
   const res = await fetch(url);
   if (!res.ok) throw new Error(`Download failed: HTTP ${res.status} for ${url}`);
   fs.writeFileSync(zip, Buffer.from(await res.arrayBuffer()));
-  const dist = path.join(dir, 'dist');
-  fs.rmSync(dist, { recursive: true, force: true });
+  // A leftover partial folder is fine: tar overwrites it. Locked files (OneDrive, a running copy) only matter if tar can't write.
+  try { fs.rmSync(dist, { recursive: true, force: true }); } catch {}
   fs.mkdirSync(dist, { recursive: true });
   execFileSync('tar', ['-xf', zip, '-C', dist], { stdio: 'inherit' });   // tar.exe ships with Windows 10/11
   fs.writeFileSync(pathTxt, exe);
